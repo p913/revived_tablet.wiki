@@ -11,7 +11,7 @@ cfg.widgets.w1 = widgetsFactory:create('clock')
 cfg.widgets.w2 = widgetsFactory:create('inline', 'Torrent')
 
 cfg.tasks = {}
-cfg.tasks[10] = function()
+cfg.tasks[60] = function()
   local authHdr = {Authorization = 'Basic dHJhbnNtaXNzaW9uOnRyYW5zbWlzc2lvbg=='}
   if sessionId then
     authHdr['X-Transmission-Session-Id'] = sessionId
@@ -49,6 +49,57 @@ cfg.tasks[10] = function()
     log('error=' .. content)
   else 
     log('Response code=' .. code)
+  end
+end
+
+return cfg
+```
+# Курсы валют
+В данном примере курсы получаются из JavaScript-кода, ориентированного на работу с информером от http://www.forexpf.ru, который выглядит примерно так:
+```javascript
+for(var i=0; i<document.links.length; i++) { 
+  if (document.links[i].href=="http://www.forexpf.ru/") { 
+     document.getElementById("usrutd").innerHTML="57.1000"; 
+     ...
+     document.getElementById("pfdt2").innerHTML="07.03.2018"; 
+     break;
+  }
+}
+```
+Естественно, скрипт на Lua выполнить JavaScript не может, поэтому рассматривает его как текст и вырезает нужные значения.
+Показывается 4 виджета - курсы доллара США и евро к рублю на 2 дня.
+```lua
+require('ru.revivedtablet.config.HttpLib')
+
+cfg = { widgets = {} }
+cfg.widgets.w1 = widgetsFactory:create('clock')
+cfg.widgets.wusd1 = widgetsFactory:create('inline', 'USD')
+cfg.widgets.wusd2 = widgetsFactory:create('inline', 'USD')
+cfg.widgets.weur1 = widgetsFactory:create('inline', 'EUR')
+cfg.widgets.weur2 = widgetsFactory:create('inline', 'EUR')
+
+cfg.tasks = {}
+cfg.tasks[3600] = function()
+  local js = http.get('https://informers.forexpf.ru/php/cbrf.php?id=01')
+  if js then
+    local t = {}
+    for k, v in string.gmatch(js, 'ById%("([^"]+)"%)%.innerHTML="([^"]+)"') do
+      t[k] = v
+    end
+
+    cfg.widgets.wusd1:setTitle('USD ' .. t['pfdt1'])
+
+    cfg.widgets.wusd1:setValue(t['usrutd'])
+
+    cfg.widgets.wusd1:setTitle('USD ' .. string.sub(t['pfdt1'], 1, 5))
+    cfg.widgets.wusd1:setValue(string.sub(t['usrutd'], 1, 5))
+    cfg.widgets.wusd2:setTitle('USD ' .. string.sub(t['pfdt2'], 1, 5))
+    cfg.widgets.wusd2:setValue(string.sub(t['usrutm'], 1, 5))
+
+    cfg.widgets.weur1:setTitle('Euro ' .. string.sub(t['pfdt1'], 1, 5))
+    cfg.widgets.weur1:setValue(string.sub(t['eurutd'], 1, 5))
+    cfg.widgets.weur2:setTitle('Euro ' .. string.sub(t['pfdt2'], 1, 5))
+    cfg.widgets.weur2:setValue(string.sub(t['eurutm'], 1, 5))
   end
 end
 
